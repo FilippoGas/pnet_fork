@@ -662,7 +662,7 @@ def run(genetic_data, target, save_path=None, gene_set=None, additional_data=Non
         early_stopping=True, train_inds=None, test_inds=None, random_network=False, fcnn=False, shuffle_labels=False,
         task=None, loss_fn=None, loss_weight=None, aux_loss_weights=[2, 7, 20, 54, 148, 400], drop_pathways=[],
         covariates=None, max_depth=6, trim=0, gene_dropout=0.1, optimizer='adam', num_workers=8,
-        l1_lambda=1e-5, group_lambda=1e-4, aux_loss_scale=0.5, sparsity_warmup=50, sparsity_ramp=150):
+        l1_lambda=1e-5, group_lambda=1e-4, aux_loss_scale=0.5, sparsity_warmup=50, sparsity_ramp=150, reactome_dir=None):
     if seed is not None:
         torch.manual_seed(seed)
         np.random.seed(seed)
@@ -675,7 +675,7 @@ def run(genetic_data, target, save_path=None, gene_set=None, additional_data=Non
         train_inds=train_inds, test_inds=test_inds, shuffle_labels=shuffle_labels, covariates=covariates)
     
     reactome_network = ReactomeNetwork.ReactomeNetwork(train_dataset.get_genes(), pathways_to_drop=drop_pathways,
-                                                       max_depth=max_depth, trim=trim)
+                                                       max_depth=max_depth, trim=trim, reactome_dir=reactome_dir)
 
     model = PNET_NN(reactome_network=reactome_network, task=task, nbr_gene_inputs=len(genetic_data), dropout=dropout,
                     additional_dims=train_dataset.additional_data.shape[1], lr=lr, weight_decay=weight_decay,
@@ -698,7 +698,7 @@ def run_regulatory(genetic_data, target, save_path='../results/model', gene_set=
                    train_inds=None, test_inds=None, random_network=False, fcnn=False, task=None, loss_fn=None,
                    loss_weight=None, aux_loss_weights=[25, 2, 7, 20, 54, 148, 400], covariates=None,
                    max_depth=6, trim=0, gene_dropout=0.1, optimizer='adam', num_workers=8,
-                   l1_lambda=1e-5, group_lambda=1e-4, aux_loss_scale=0.5, sparsity_warmup=50, sparsity_ramp=150):
+        l1_lambda=1e-5, group_lambda=1e-4, aux_loss_scale=0.5, sparsity_warmup=50, sparsity_ramp=150, reactome_dir=None):
     if seed is not None:
         torch.manual_seed(seed)
         np.random.seed(seed)
@@ -710,7 +710,7 @@ def run_regulatory(genetic_data, target, save_path='../results/model', gene_set=
         genetic_data, target, gene_set, additional_data, test_split=test_split, seed=seed,
         train_inds=train_inds, test_inds=test_inds, covariates=covariates)
     
-    reactome_network = ReactomeNetwork.ReactomeNetwork(train_dataset.get_genes(), max_depth=max_depth, trim=trim)
+    reactome_network = ReactomeNetwork.ReactomeNetwork(train_dataset.get_genes(), max_depth=max_depth, trim=trim, reactome_dir=reactome_dir)
 
     model = PNET_NN(reactome_network=reactome_network, task=task, nbr_gene_inputs=len(genetic_data), dropout=dropout,
                     additional_dims=train_dataset.additional_data.shape[1], lr=lr, weight_decay=weight_decay,
