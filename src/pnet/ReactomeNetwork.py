@@ -4,10 +4,14 @@ import pandas as pd
 import os
 
 
+DEFAULT_REACTOME_DIR = os.path.dirname(__file__)+'/../../data/reactome'
+
+
 class ReactomeNetwork:
-    def __init__(self, gene_list, trim=0, max_depth=6, pathways_to_drop=[]):
+    def __init__(self, gene_list, trim=0, max_depth=6, pathways_to_drop=[], reactome_dir=None):
         # Loading connections and setting up graph
         self.gene_list = gene_list
+        self.reactome_dir = reactome_dir or DEFAULT_REACTOME_DIR
         self.pathway2genes = self.load_pathway2genes()
         self.pathway_encoding = self.load_pathway_encoding()
         self.hierarchy = self.load_hierarchy()
@@ -33,7 +37,7 @@ class ReactomeNetwork:
         for genes in the dataset which have no connection to Reactome.
         :return: DataFrame with columns ['pathway', 'gene'] with binary relations between pathways and genes
         """
-        filename = os.path.dirname(__file__)+'/../../data/reactome/ReactomePathways.gmt'
+        filename = self.reactome_dir+'/ReactomePathways.gmt'
         genes_start_col = 2
         pathway_col = 1
         pathway2genes_list = []
@@ -54,29 +58,27 @@ class ReactomeNetwork:
         unused_genes_df['pathway'] = 'residual'
         return pd.concat([pathway2genes, unused_genes_df]).reset_index(drop=True)
 
-    @staticmethod
-    def load_pathway_encoding(species="HSA"):
+    def load_pathway_encoding(self, species="HSA"):
         """
         Generates an encoding DataFrame for the pathway codes filtered for a given species
         :param species: string of species to filter pathways for, default is HSA for human pathways
         :return: DataFrame with columns ['ID','pathway','species']
         """
-        filename = os.path.dirname(__file__)+'/../../data/reactome/ReactomePathways.txt'
+        filename = self.reactome_dir+'/ReactomePathways.txt'
         df = pd.read_csv(filename, sep="\t")
         df.columns = ["ID", "pathway", "species"]
         df = df[df["ID"].str.contains(species)]
         df.loc[len(df)] = ['residual', 'residual', 'Homo sapiens']      # Adding residual node for completion
         return df
 
-    @staticmethod
-    def load_hierarchy(species="HSA"):
+    def load_hierarchy(self, species="HSA"):
         """
         Generates a parent-child DataFrame for all pathway dependencies in the Reactome network. Filters for the given
         species
         :param species: string of species to filter for, default is HSA for human
         :return: DataFrame with columns ['source','target'] for each parent-child relation in Reactome
         """
-        filename = os.path.dirname(__file__)+'/../../data/reactome/ReactomePathwaysRelation.txt'
+        filename = self.reactome_dir+'/ReactomePathwaysRelation.txt'
         df = pd.read_csv(filename, sep="\t")
         df.columns = ["source", "target"]
         df = df[df["target"].str.contains(species)]

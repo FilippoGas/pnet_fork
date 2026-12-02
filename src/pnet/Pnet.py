@@ -586,7 +586,7 @@ def run(genetic_data, target, save_path=None, gene_set=None, additional_data=Non
         seed=None, dropout=0.2,input_dropout=0.5, lr=1e-3, weight_decay=1e-3, batch_size=64, epochs=400, verbose=False,
         early_stopping=True, train_inds=None, test_inds=None, random_network=False, fcnn=False, shuffle_labels=False,
         task=None, loss_fn=None, loss_weight=None, aux_loss_weights=[2, 7, 20, 54, 148, 400], drop_pathways=[],
-        covariates=None):
+        covariates=None, max_depth=6, reactome_dir=None):
     if task is None:
         task = util.get_task(target)
     target = util.format_target(target, task)
@@ -595,7 +595,8 @@ def run(genetic_data, target, save_path=None, gene_set=None, additional_data=Non
         genetic_data, target, gene_set, additional_data, test_split=test_split, seed=seed,
         train_inds=train_inds, test_inds=test_inds, shuffle_labels=shuffle_labels, covariates=covariates)
     
-    reactome_network = ReactomeNetwork.ReactomeNetwork(train_dataset.get_genes(), pathways_to_drop=drop_pathways)
+    reactome_network = ReactomeNetwork.ReactomeNetwork(train_dataset.get_genes(), pathways_to_drop=drop_pathways,
+                                                       max_depth=max_depth, reactome_dir=reactome_dir)
 
     model = PNET_NN(reactome_network=reactome_network, task=task, nbr_gene_inputs=len(genetic_data), dropout=dropout,
                     additional_dims=train_dataset.additional_data.shape[1], lr=lr, weight_decay=weight_decay,

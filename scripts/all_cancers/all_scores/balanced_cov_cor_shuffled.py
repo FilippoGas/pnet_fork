@@ -11,14 +11,25 @@ from pnet import Pnet
 from util import util
 
 # Read params
-tumor_type  = sys.argv[1]
-score_type  = sys.argv[2]
+import argparse
+_parser = argparse.ArgumentParser(description="P-Net all-scores balanced + linear covariate correction (shuffled)")
+_parser.add_argument("tumor_type")
+_parser.add_argument("score_type")
+_parser.add_argument("output_dir")
+_parser.add_argument("--reactome-dir", dest="reactome_dir", default=None,
+                     help="Directory holding ReactomePathways.gmt/.txt/Relation.txt")
+_parser.add_argument("--max-depth", dest="max_depth", type=int, default=6)
+_args = _parser.parse_args()
+tumor_type  = _args.tumor_type
+score_type  = _args.score_type
+reactome_dir = _args.reactome_dir
+max_depth    = _args.max_depth
 
 # Paths
 input_dir           = "/shares/CIBIO-Storage/BCG/scratch/fgastaldello/data/pnet_fork/pnet_gene/all_cancers/aggregated_scores"
 tumor_types_path    = "/shares/CIBIO-Storage/BCG/scratch/fgastaldello/data/pnet_fork/resources/sample_cancer_type/all_cancers/cancer_type_"+tumor_type+".csv"
 covariates_path     = "/shares/CIBIO-Storage/BCG/scratch/fgastaldello/data/pnet_fork/resources/TCGA_sample_covariates.csv"
-output_dir          = sys.argv[3]
+output_dir          = _args.output_dir
 
 # Load ALL scores and sample data
 genetic_data = dict()
@@ -62,7 +73,7 @@ for fold, (train_index, test_index) in enumerate(kf.split(samples, tumor_types[t
     model, train_scores, test_scores, train_dataset, test_dataset = Pnet.run(
         genetic_data, tumor_types, covariates=covariates_df, seed=0, dropout=0.2, lr=1e-3, weight_decay=1e-3,
         batch_size=128, epochs=3000, early_stopping=True, train_inds=train_sample,
-        test_inds=test_sample, input_dropout=0.5, gene_set=selected_genes
+        test_inds=test_sample, input_dropout=0.5, gene_set=selected_genes, max_depth=max_depth, reactome_dir=reactome_dir
     )
     # Perform evaluation, generate plots and importances csv and save
     plt.clf()
