@@ -29,9 +29,11 @@ reactome_dir = _args.reactome_dir
 max_depth    = _args.max_depth
 
 # Paths
-input_dir           = "/shares/CIBIO-Storage/BCG/scratch/fgastaldello/data/pnet_fork/pnet_gene/all_cancers/aggregated_scores"
+input_dir           = "/shares/CIBIO-Storage/BCG/scratch/fgastaldello/data/pnet_fork/pnet_gene/all_cancers/aggregated_scores_EUR"
 cancer_genes_list   = "/shares/CIBIO-Storage/BCG/scratch/fgastaldello/data/pnet_fork/resources/gene_lists/CancerGenesList.csv"
 tumor_types_path    = "/shares/CIBIO-Storage/BCG/scratch/fgastaldello/data/pnet_fork/resources/sample_cancer_type/all_cancers/cancer_type_"+tumor_type+".csv"
+cancer_types_path   = "/shares/CIBIO-Storage/BCG/scratch/fgastaldello/data/pnet_fork/resources/sample_cancer_type/all_cancers/cancer_type_mc.csv"
+ethnicity_path      = "/shares/CIBIO-Storage/BCG/scratch/fgastaldello/data/pnet_fork/resources/TCGA_sample_ethnicity.csv"
 output_dir          = _args.output_dir
 
 # Load ALL scores and sample data
@@ -55,6 +57,7 @@ else:
 
 # Get samples list
 samples = np.array(tumor_types.index.tolist())
+strata = util.load_balance_strata(cancer_types_path, ethnicity_path, samples)
 
 n_splits = 10
 kf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=42)
@@ -67,8 +70,10 @@ all_y_true = []
 all_pred_proba = []
 
 for fold, (train_index, test_index) in enumerate(kf.split(samples, tumor_types[tumor_types.columns[0]])):
-    train_sample = util.balance_split(samples[train_index].tolist(), tumor_types)
-    test_sample = util.balance_split(samples[test_index].tolist(), tumor_types)
+    train_sample = util.balance_split(samples[train_index].tolist(), tumor_types,
+                                      strata=strata, random_state=42 + fold)
+    test_sample = util.balance_split(samples[test_index].tolist(), tumor_types,
+                                     strata=strata, random_state=1000 + fold)
 
     model, train_scores, test_scores, train_dataset, test_dataset = Pnet.run(
         genetic_data, tumor_types, seed=0, dropout=0.2, lr=1e-3, weight_decay=1e-3,
