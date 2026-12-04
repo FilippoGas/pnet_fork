@@ -21,6 +21,7 @@ _parser.add_argument("output_dir")
 _parser.add_argument("--reactome-dir", dest="reactome_dir", default=None,
                      help="Directory holding ReactomePathways.gmt/.txt/Relation.txt")
 _parser.add_argument("--max-depth", dest="max_depth", type=int, default=6)
+_parser.add_argument("--cohort", dest="cohort", choices=["whole", "EUR"], default="EUR")
 _args = _parser.parse_args()
 tumor_type  = _args.tumor_type
 gene_list   = _args.gene_list
@@ -29,7 +30,8 @@ reactome_dir = _args.reactome_dir
 max_depth    = _args.max_depth
 
 # Paths
-input_dir           = "/shares/CIBIO-Storage/BCG/scratch/fgastaldello/data/pnet_fork/pnet_gene/all_cancers/aggregated_scores_EUR"
+_scores_root        = "/shares/CIBIO-Storage/BCG/scratch/fgastaldello/data/pnet_fork/pnet_gene/all_cancers"
+input_dir           = _scores_root + ("/aggregated_scores_EUR" if _args.cohort == "EUR" else "/aggregated_scores")
 cancer_genes_list   = "/shares/CIBIO-Storage/BCG/scratch/fgastaldello/data/pnet_fork/resources/gene_lists/CancerGenesList.csv"
 tumor_types_path    = "/shares/CIBIO-Storage/BCG/scratch/fgastaldello/data/pnet_fork/resources/sample_cancer_type/all_cancers/cancer_type_"+tumor_type+".csv"
 cancer_types_path   = "/shares/CIBIO-Storage/BCG/scratch/fgastaldello/data/pnet_fork/resources/sample_cancer_type/all_cancers/cancer_type_mc.csv"
@@ -68,6 +70,7 @@ all_gene_importances = []
 all_layer_importance_scores = []
 all_y_true = []
 all_pred_proba = []
+all_train_roc, all_train_prc, all_test_roc, all_test_prc = [], [], [], []
 
 for fold, (train_index, test_index) in enumerate(kf.split(samples, tumor_types[tumor_types.columns[0]])):
     train_sample = util.balance_split(samples[train_index].tolist(), tumor_types,
@@ -93,6 +96,16 @@ for fold, (train_index, test_index) in enumerate(kf.split(samples, tumor_types[t
     all_layer_importance_scores.append(results['layer_importance_scores'])
     all_y_true.append(results['y_true'])
     all_pred_proba.append(results['pred_proba'])
+    model.eval()
+    with torch.no_grad():
+        pred_train = model.predict_proba(train_dataset.x, train_dataset.additional,
+                                         covariates=train_dataset.covariates)
+    tr_roc, _ = util.get_auc(pred_train, train_dataset.y, tumor_types.columns.values)
+    tr_prc, _ = util.get_auc_prc_fig(pred_train, train_dataset.y, tumor_types.columns.values)
+    all_train_roc.append(float(tr_roc))
+    all_train_prc.append(float(tr_prc))
+    all_test_roc.append(float(results['roc_auc_score']))
+    all_test_prc.append(float(results['prc_auc_score']))
 
 # Save all_y_true and all_y_pred as CSV
 all_y_true_df = pd.concat([pd.DataFrame(y.cpu().numpy()) for y in all_y_true])
@@ -121,6 +134,13 @@ if all_y_true and all_pred_proba:
         'std_f1':  [std_f1]
     }).to_csv(f"{output_dir}/mean_auc_scores.csv", index=False)
 
+pd.DataFrame({
+    'fold':          range(len(all_test_roc)),
+    'train_roc_auc': all_train_roc,
+    'train_prc_auc': all_train_prc,
+    'test_roc_auc':  all_test_roc,
+    'test_prc_auc':  all_test_prc,
+}).to_csv(f"{output_dir}/per_fold_auc.csv", index=False)
 # Average importance scores and folds
 avg_gene_feature_importances = pd.concat(all_gene_feature_importances).groupby(level=0).mean()
 avg_additional_feature_importances = pd.concat(all_additional_feature_importances).groupby(level=0).mean()
