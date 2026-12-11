@@ -43,10 +43,11 @@ for agg_func in ["avg", "sd", "max", "min", "delta"]:
     genetic_data[agg_func+"_"+score_type+"_hap1"] = scores_hap1
     genetic_data[agg_func+"_"+score_type+"_hap2"] = scores_hap2
 
-# Load tumor types and shuffle labels
+# Load tumor types (REAL labels; labels shuffled only for the model target)
 tumor_types                         =  pd.read_csv(tumor_types_path, sep=",").dropna().set_index("sample")
 tumor_types[tumor_types.columns[0]] = tumor_types[tumor_types.columns[0]].astype(int)
-tumor_types[tumor_types.columns[0]] = tumor_types.sample(frac=1).values
+shuffled_target = tumor_types.copy()   # shuffle labels ONLY for the model target; folds/balance keep real labels
+shuffled_target[shuffled_target.columns[0]] = np.random.RandomState(0).permutation(shuffled_target[shuffled_target.columns[0]].values)
 
 # Load covariates
 covariates_df = pd.read_csv(covariates_path).dropna().set_index("sample")
@@ -80,7 +81,7 @@ for fold, (train_index, test_index) in enumerate(kf.split(samples, tumor_types[t
                                      strata=strata, random_state=1000 + fold)
 
     model, train_scores, test_scores, train_dataset, test_dataset = Pnet.run(
-        genetic_data, tumor_types, covariates=covariates_df, seed=0, dropout=0.2, lr=1e-3, weight_decay=1e-3,
+        genetic_data, shuffled_target, covariates=covariates_df, seed=0, dropout=0.2, lr=1e-3, weight_decay=1e-3,
         batch_size=128, epochs=3000, early_stopping=True, train_inds=train_sample,
         test_inds=test_sample, input_dropout=0.5, gene_set=selected_genes, max_depth=max_depth,
         l1_lambda=1e-5, group_lambda=1e-4, gene_dropout=0.2, reactome_dir=reactome_dir
