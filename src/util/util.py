@@ -42,13 +42,14 @@ MUTATIONS_DICT = {"3'Flank": 'Silent',
                   'Start_Codon_Ins': 'LOF'}
 
 def load_hap_scores(directory_path, agg_func, score_type):
-    scores_hap1 = pd.read_csv(directory_path + "gene_score_hap1_"+agg_func+"_"+score_type+".csv",
-                              sep=","
-                              ).dropna().set_index("hgnc_symbol").drop(['ensembl_gene_id'], axis=1).T
-    scores_hap2 = pd.read_csv(directory_path + "gene_score_hap2_"+agg_func+"_"+score_type+".csv",
-                              sep=","
-                              ).dropna().set_index("hgnc_symbol").drop(['ensembl_gene_id'], axis=1).T
-    return scores_hap1, scores_hap2
+    def _load(hap):
+        df = pd.read_csv(directory_path + "gene_score_hap" + str(hap) + "_" + agg_func + "_" + score_type + ".csv",
+                         sep=",")
+        df = df.dropna(subset=["hgnc_symbol"])                    # drop only rows lacking a gene symbol
+        df = df.set_index("hgnc_symbol").drop(['ensembl_gene_id'], axis=1)
+        df = df[~df.index.duplicated()].fillna(0.0).T             # impute absent values (sd->0), keep all genes
+        return df
+    return _load(1), _load(2)
 
 def load_tcga_dataset(directory_path, load_mut=False, rna_standardized=True):
     if rna_standardized:
